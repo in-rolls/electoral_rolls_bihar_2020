@@ -4,7 +4,7 @@
 
 > **Point-in-time scrape.** The code records how the data were collected in July--August 2020. It is not maintained and is not expected to run against today's site.
 
-Every primary electoral-roll PDF the Chief Electoral Officer, Bihar published at `http://ele.bihar.gov.in/pdfsearch/` (publication date 2020-02-07): 72,723 parts (one PDF per polling-station part) across all 243 assembly constituencies, 284 GiB in total, downloaded 2020-07-20 to 2020-08-06. This repository holds the scripts and an index of every file. The PDFs are in a Google Cloud Storage bucket, not on Dataverse; because the rolls carry personal information, access is restricted to research use. Part of the [Indian electoral rolls](https://github.com/in-rolls/electoral_rolls) collection.
+The index covers primary electoral-roll PDFs from the Chief Electoral Officer, Bihar at `http://ele.bihar.gov.in/pdfsearch/` (publication date 2020-02-07): 72,723 parts (one PDF per polling-station part) across all 243 assembly constituencies, 284 GiB in total, uploaded 2020-07-20 to 2020-08-06. This repository holds the scripts and an index of every file. The PDFs are in a Google Cloud Storage bucket, not on Dataverse; because the rolls carry personal information, access is restricted to research use. Part of the [Indian electoral rolls](https://github.com/in-rolls/electoral_rolls) collection.
 
 ### Data
 
@@ -17,7 +17,7 @@ Every primary electoral-roll PDF the Chief Electoral Officer, Bihar published at
 | [`metadata_and_log_files/list2.txt`](metadata_and_log_files/list2.txt) | this repository | 72,723 | bucket listing after the patch pass |
 | [`metadata_and_log_files/list3.txt`](metadata_and_log_files/list3.txt) | this repository | 72,723 | `gsutil ls -al` of the final bucket, plus a total line |
 
-The first pass missed 519 parts; `list2.txt` minus `list.txt` is exactly the set the patch script fetched.
+`list2.txt` retains every file in `list.txt` and adds 519 parts. The saved [patch script](scripts/bihar_patch.py) lists 517 of those parts. The other two are parts 320 and 321 of constituency 243. The listings do not show which process uploaded each file.
 
 **Columns** of `bihar.csv`:
 
@@ -31,13 +31,13 @@ The first pass missed 519 parts; `list2.txt` minus `list.txt` is exactly the set
 | `filesize` | Bytes. |
 | `timestamp` | Upload time to the bucket, UTC. |
 
-`bihar.csv` was built by sorting the bucket listing by `(ac_no, part_no)` and joining `metadata.csv` to it row by row, not on a key. The join lines up: in all 72,723 rows the leading number of `assembly_segment` equals `ac_no` and the leading number of `part_number` equals `part_no`.
+`bihar.csv` was built by sorting the bucket listing by `(ac_no, part_no)` and joining `metadata.csv` to it row by row, not on a key. The [index builder](scripts/bihar_index.py) now matches those numbers to the leading numbers of `assembly_segment` and `part_number`. It rejects duplicate or unmatched keys and reproduces all 72,723 rows of the original CSV.
 
 ### How the data were collected
 
 1. [`scripts/scrape-dry-run-getmeta.ipynb`](scripts/scrape-dry-run-getmeta.ipynb) drives the site in headless Chrome (Selenium), walks both dropdowns and saves every constituency/part label to `metadata.csv`. This is the reference list of what should exist.
 2. [`scripts/bihar.py`](scripts/bihar.py) walks the same dropdowns, selects the primary roll, screenshots the CAPTCHA, solves it through anti-captcha, submits, and uploads each constituency's downloads to the bucket. Arguments `[constituency index] [part index]` resume a crashed run.
-3. [`scripts/bihar_check.ipynb`](scripts/bihar_check.ipynb) compares the bucket listing to the dry-run counts and prints the missing parts; [`scripts/bihar_patch.py`](scripts/bihar_patch.py) fetches exactly those.
+3. [`scripts/bihar_check.ipynb`](scripts/bihar_check.ipynb) checks part numbers in the final listing against the dry-run counts. [`scripts/bihar_patch.py`](scripts/bihar_patch.py) records the parts targeted for another download.
 4. [`scripts/bihar_to_csv.ipynb`](scripts/bihar_to_csv.ipynb) parses `list3.txt` and joins the labels to produce `bihar.csv`.
 
 ### Getting the PDFs
